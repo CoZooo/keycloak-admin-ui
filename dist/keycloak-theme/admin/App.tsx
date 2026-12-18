@@ -4,10 +4,10 @@
 
 import { SessionExpirationWarningOverlay } from "../shared/SessionExpirationWarningOverlay";
 import {
-  ErrorBoundaryFallback,
-  ErrorBoundaryProvider,
-  KeycloakSpinner,
-  mainPageContentId,
+    ErrorBoundaryFallback,
+    ErrorBoundaryProvider,
+    KeycloakSpinner,
+    mainPageContentId
 } from "../shared/keycloak-ui-shared";
 import { Flex, FlexItem, Page } from "../shared/@patternfly/react-core";
 import { PropsWithChildren, Suspense, useEffect } from "react";
@@ -17,6 +17,7 @@ import { Header } from "./PageHeader";
 import { PageNav } from "./PageNav";
 import { PageBreadCrumbs } from "./components/bread-crumb/PageBreadCrumbs";
 import { ErrorRenderer } from "./components/error/ErrorRenderer";
+import { CommandPalette } from "./components/theme/CommandPalette";
 import { RecentRealmsProvider } from "./context/RecentRealms";
 import { AccessContextProvider } from "./context/access/Access";
 import { RealmContextProvider } from "./context/realm-context/RealmContext";
@@ -27,62 +28,71 @@ import { AuthWall } from "./root/AuthWall";
 import { Banners } from "./Banners";
 
 export const AppContexts = ({ children }: PropsWithChildren) => (
-  <ErrorBoundaryProvider>
-    <ErrorBoundaryFallback fallback={ErrorRenderer}>
-      <ServerInfoProvider>
-        <RealmContextProvider>
-          <WhoAmIContextProvider>
-            <RecentRealmsProvider>
-              <AccessContextProvider>
-                <SubGroups>{children}</SubGroups>
-              </AccessContextProvider>
-            </RecentRealmsProvider>
-          </WhoAmIContextProvider>
-        </RealmContextProvider>
-      </ServerInfoProvider>
-    </ErrorBoundaryFallback>
-  </ErrorBoundaryProvider>
+    <ErrorBoundaryProvider>
+        <ErrorBoundaryFallback fallback={ErrorRenderer}>
+            <ServerInfoProvider>
+                <RealmContextProvider>
+                    <WhoAmIContextProvider>
+                        <RecentRealmsProvider>
+                            <AccessContextProvider>
+                                <SubGroups>{children}</SubGroups>
+                            </AccessContextProvider>
+                        </RecentRealmsProvider>
+                    </WhoAmIContextProvider>
+                </RealmContextProvider>
+            </ServerInfoProvider>
+        </ErrorBoundaryFallback>
+    </ErrorBoundaryProvider>
 );
 
 export const App = () => {
-  const hrefEndsWithHashSlash = location.href.endsWith("#/");
-  useEffect(() => {
-    if (!hrefEndsWithHashSlash) return;
-    history.replaceState(null, "", location.pathname);
-  }, [hrefEndsWithHashSlash, location.pathname]);
+    const hrefEndsWithHashSlash = location.href.endsWith("#/");
+    useEffect(() => {
+        if (!hrefEndsWithHashSlash) {
+            return;
+        }
+        history.replaceState(null, "", location.pathname);
+    }, [hrefEndsWithHashSlash, location.pathname]);
 
-  return (
-    <AdminClientProvider>
-      <AppContexts>
-        <Flex
-          direction={{ default: "column" }}
-          flexWrap={{ default: "nowrap" }}
-          spaceItems={{ default: "spaceItemsNone" }}
-          style={{ height: "100%" }}
-        >
-          <FlexItem>
-            <Banners />
-          </FlexItem>
-          <FlexItem grow={{ default: "grow" }} style={{ minHeight: 0 }}>
-            <Page
-              header={<Header />}
-              isManagedSidebar
-              sidebar={<PageNav />}
-              breadcrumb={<PageBreadCrumbs />}
-              mainContainerId={mainPageContentId}
-            >
-              <ErrorBoundaryFallback fallback={ErrorRenderer}>
-                <Suspense fallback={<KeycloakSpinner />}>
-                  <AuthWall>
-                    <Outlet />
-                  </AuthWall>
-                </Suspense>
-              </ErrorBoundaryFallback>
-            </Page>
-          </FlexItem>
-        </Flex>
-        <SessionExpirationWarningOverlay warnUserSecondsBeforeAutoLogout={45} />
-      </AppContexts>
-    </AdminClientProvider>
-  );
+    return (
+        <AdminClientProvider>
+            <AppContexts>
+                <Flex
+                    className="kc-app-shell"
+                    direction={{ default: "column" }}
+                    flexWrap={{ default: "nowrap" }}
+                    spaceItems={{ default: "spaceItemsNone" }}
+                    style={{ height: "100%" }}
+                >
+                    <FlexItem className="kc-app-banners">
+                        <Banners />
+                    </FlexItem>
+                    <FlexItem
+                        className="kc-app-page"
+                        grow={{ default: "grow" }}
+                        style={{ minHeight: 0 }}
+                    >
+                        <Page
+                            className="kc-page"
+                            header={<Header />}
+                            isManagedSidebar
+                            sidebar={<PageNav />}
+                            breadcrumb={<PageBreadCrumbs />}
+                            mainContainerId={mainPageContentId}
+                        >
+                            <ErrorBoundaryFallback fallback={ErrorRenderer}>
+                                <Suspense fallback={<KeycloakSpinner />}>
+                                    <AuthWall>
+                                        <Outlet />
+                                    </AuthWall>
+                                </Suspense>
+                            </ErrorBoundaryFallback>
+                        </Page>
+                    </FlexItem>
+                </Flex>
+                <SessionExpirationWarningOverlay warnUserSecondsBeforeAutoLogout={45} />
+                <CommandPalette />
+            </AppContexts>
+        </AdminClientProvider>
+    );
 };

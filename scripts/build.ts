@@ -540,23 +540,25 @@ import code from "message-bundle";`,
 
                             const name_keycloakify = name.replace("@keycloak", "@keycloakify");
 
-                            const version_keycloakify = (
-                                JSON.parse(
-                                    child_process
-                                        .execSync(`npm show ${name_keycloakify} versions --json`)
-                                        .toString("utf8")
-                                        .trim()
-                                ) as string[]
-                            )
-                                .reverse()
-                                .find(version_keycloakify =>
-                                    version_keycloakify.startsWith(
-                                        keycloakVersion
-                                            .split(".")
-                                            .map(n => n.padStart(2, "0"))
-                                            .join("")
-                                    )
-                                );
+                            const version_keycloakify =
+                                process.env.KEYCLOAKIFY_UI_SHARED_VERSION ??
+                                (
+                                    JSON.parse(
+                                        child_process
+                                            .execSync(`npm show ${name_keycloakify} versions --json`)
+                                            .toString("utf8")
+                                            .trim()
+                                    ) as string[]
+                                )
+                                    .reverse()
+                                    .find(version_keycloakify =>
+                                        version_keycloakify.startsWith(
+                                            keycloakVersion
+                                                .split(".")
+                                                .map(n => n.padStart(2, "0"))
+                                                .join("")
+                                        )
+                                    );
 
                             assert(version_keycloakify !== undefined);
 

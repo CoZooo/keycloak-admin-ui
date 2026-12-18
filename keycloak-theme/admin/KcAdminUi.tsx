@@ -6,10 +6,10 @@ import { createHashRouter, RouterProvider } from "react-router-dom";
 import { i18n } from "./i18n/i18n";
 import { Root } from "./Root";
 import { routes } from "./routes";
+import { getAdminConsoleTitle } from "./components/theme/adminConsoleTitle";
 
 import "./index.css";
-
-document.title = "Keycloak Administration Console";
+import "./styles/theme.css";
 
 const router = createHashRouter([
     {
@@ -19,6 +19,12 @@ const router = createHashRouter([
     }
 ]);
 const prI18nInitialized = i18n.init();
+const updateDocumentTitle = (language?: string) => {
+    document.title = getAdminConsoleTitle(language);
+};
+
+i18n.on("languageChanged", updateDocumentTitle);
+updateDocumentTitle(i18n.resolvedLanguage ?? i18n.language);
 startColorSchemeManagement();
 
 export default function KcAdminUi() {

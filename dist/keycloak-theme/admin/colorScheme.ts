@@ -1,61 +1,133 @@
 /* IMPORTANT NOTE:
  * If you modify how the light/dark mode is implemented
  * you must also update public/admin/early-color-scheme.js
- * This scrip is ran before this to avoid white flashes
+ * This script is ran before this to avoid white flashes.
  */
 
 import { getKcContext } from "./KcContext";
 
+export type ThemePreference = "light" | "dark" | "system";
+
 const DARK_THEME_CLASS = "pf-v5-theme-dark";
+export const THEME_STORAGE_KEY = "kc-admin-theme-preference";
 
-function setIsDarkModeEnabled(isDarkModeEnabled: boolean) {
-    {
-        const elementId = "root-color-scheme-style";
+let isDarkModeAllowed = true;
+let preference: ThemePreference = "system";
+let isDarkModeEnabled = false;
+let hasStarted = false;
+let mediaQuery: MediaQueryList | undefined;
 
-        // Remove the style tag that might have been added by early-color-scheme.js
-        document.getElementById(elementId)?.remove();
+const listeners = new Set<() => void>();
 
-        const element = document.createElement("style");
+function readPreference(): ThemePreference {
+    try {
+        const value = window.localStorage.getItem(THEME_STORAGE_KEY);
 
-        element.id = elementId;
-
-        element.innerHTML = `:root { color-scheme: ${isDarkModeEnabled ? "dark" : "light"}; }`;
-
-        document.head.appendChild(element);
+        if (value === "light" || value === "dark" || value === "system") {
+            return value;
+        }
+    } catch {
+        // Storage can be unavailable in hardened or private browser contexts.
     }
 
-    // Remove the background color that might have been set by early-color-scheme.js
-    // The stylesheet should have been loaded by now.
-    document.documentElement.style.removeProperty("background-color");
+    return "system";
+}
 
-    {
-        const { classList } = document.documentElement;
-
-        if (isDarkModeEnabled) {
-            classList.add(DARK_THEME_CLASS);
-        } else {
-            classList.remove(DARK_THEME_CLASS);
-        }
+function writePreference(value: ThemePreference) {
+    try {
+        window.localStorage.setItem(THEME_STORAGE_KEY, value);
+    } catch {
+        // The preference still applies for this page view.
     }
 }
 
-export function startColorSchemeManagement() {
-    const { kcContext } = getKcContext();
+function systemPrefersDark() {
+    return mediaQuery?.matches ?? window.matchMedia("(prefers-color-scheme: dark)").matches;
+}
 
-    // The "Dark Mode" realm configuration has been set to false
-    // (Admin Console -> Realm Setting -> Themes -> Dark Mode)
-    // This means that the admin don't want the UI to be render in dark mode
-    // even when it's the user preference.
-    if (kcContext.darkMode === false) {
-        setIsDarkModeEnabled(false);
+export function getIsDarkModeAllowed() {
+    return isDarkModeAllowed;
+}
+
+export function getThemePreference() {
+    return preference;
+}
+
+export function getIsDarkThemeEnabled() {
+    return isDarkModeEnabled;
+}
+
+export function subscribeToTheme(listener: () => void) {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+}
+
+function applyTheme() {
+    const nextIsDark =
+        isDarkModeAllowed && (preference === "dark" || (preference === "system" && systemPrefersDark()));
+    const changed = nextIsDark !== isDarkModeEnabled;
+
+    isDarkModeEnabled = nextIsDark;
+
+    // Remove the style tag that early-color-scheme.js may have added.
+    document.getElementById("root-color-scheme-style")?.remove();
+
+    const style = document.createElement("style");
+    style.id = "root-color-scheme-style";
+    style.textContent = `:root { color-scheme: ${nextIsDark ? "dark" : "light"}; }`;
+    document.head.appendChild(style);
+
+    // The stylesheet is loaded by now; drop the inline paint guard.
+    document.documentElement.style.removeProperty("background-color");
+    document.documentElement.classList.toggle(DARK_THEME_CLASS, nextIsDark);
+    document.documentElement.dataset.kcTheme = nextIsDark ? "dark" : "light";
+
+    if (changed) {
+        listeners.forEach(listener => listener());
+    }
+}
+
+export function setThemePreference(nextPreference: ThemePreference) {
+    if (nextPreference !== "light" && nextPreference !== "dark" && nextPreference !== "system") {
         return;
     }
 
-    const mediaQuery_isDarkThePreferredColorScheme = window.matchMedia("(prefers-color-scheme: dark)");
+    if (nextPreference === "dark" && !isDarkModeAllowed) {
+        return;
+    }
 
-    setIsDarkModeEnabled(mediaQuery_isDarkThePreferredColorScheme.matches);
+    preference = nextPreference;
+    writePreference(nextPreference);
+    applyTheme();
+}
 
-    mediaQuery_isDarkThePreferredColorScheme.addEventListener("change", event =>
-        setIsDarkModeEnabled(event.matches)
-    );
+export function startColorSchemeManagement() {
+    if (hasStarted) {
+        return;
+    }
+    hasStarted = true;
+
+    const { kcContext } = getKcContext();
+
+    // Realm Setting -> Themes -> Dark Mode can forbid dark mode entirely.
+    isDarkModeAllowed = kcContext.darkMode !== false;
+    preference = readPreference();
+    mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+
+    applyTheme();
+
+    mediaQuery.addEventListener("change", () => {
+        if (preference === "system") {
+            applyTheme();
+        }
+    });
+
+    window.addEventListener("storage", event => {
+        if (event.key !== THEME_STORAGE_KEY) {
+            return;
+        }
+        preference = readPreference();
+        applyTheme();
+        listeners.forEach(listener => listener());
+    });
 }
